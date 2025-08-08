@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elite Tactical Shooter</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Orbitron', monospace;
+            background: linear-gradient(45deg, #0a0a0a, #1a1a2e, #16213e);
+            color: #00ff88;
+            overflow: hidden;
+            user-select: none;
+        }
+        
+        .hud {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 100;
+            background: linear-gradient(180deg, rgba(0,20,40,0.9), transparent);
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            backdrop-filter: blur(10px);
+            border-bottom: 2px solid #00ff88;
+        }
+        
+        .hud-left, .hud-right {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+        }
+        
+        .stat {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-shadow: 0 0 10px #00ff88;
+        }
+        
+        .stat-label {
+            font-size: 12px;
+            opacity: 0.8;
+        }
+        
+        .stat-value {
+            font-size: 18px;
+            font-weight: bold;
+        }
+        
+        .health-bar {
+            width: 200px;
+            height: 10px;
+            background: rgba(255,0,0,0.3);
+            border: 2px solid #ff0000;
+            border-radius: 5px;
+            overflow: hidden;
+        }
+        
+        .health-fill {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, #ff0000, #ff6600, #00ff88);
+            transition: width 0.3s ease;
+        }
+        
+        .game-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            cursor: crosshair;
+            background: 
+                radial-gradient(circle at 20% 50%, rgba(0,255,136,0.1) 0%, transparent 50%),
+                radial-gradient(circle at 80% 20%, rgba(0,100,255,0.1) 0%, transparent 50%),
+                linear-gradient(45deg, #0a0a0a, #1a1a2e);
+        }
+        
+        .crosshair {
+            position: fixed;
+            width: 30px;
+            height: 30px;
+            pointer-events: none;
+            z-index: 50;
+            transform: translate(-50%, -50%);
+        }
+        
+        .crosshair::before,
+        .crosshair::after {
+            content: '';
+            position: absolute;
+            background: #00ff88;
+            box-shadow: 0 0 5px #00ff88;
+        }
+        
+        .crosshair::before {
+            width: 2px;
+            height: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+        
+        .crosshair::after {
+            height: 2px;
+            width: 30px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+        
+        .enemy {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(45deg, #ff0000, #cc0000);
+            border: 2px solid #ffffff;
+            border-radius: 10px;
+            cursor: crosshair;
+            transition: all 0.1s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            text-shadow: 0 0 5px #000;
+            box-shadow: 0 0 15px rgba(255,0,0,0.5);
+        }
+        
+        .enemy:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 25px rgba(255,0,0,0.8);
+        }
+        
+        .enemy.boss {
+            width: 100px;
+            height: 100px;
+            background: linear-gradient(45deg, #8B0000, #FF4500);
+            border: 3px solid #FFD700;
+            box-shadow: 0 0 30px rgba(255,69,0,0.8);
+        }
+        
+        .muzzle-flash {
+            position: fixed;
+            width: 20px;
+            height: 20px;
+            background: radial-gradient(circle, #ffffff, #ffff00, transparent);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 40;
+            animation: flash 0.1s ease-out;
+        }
+        
+        @keyframes flash {
+            0% { opacity: 1; transform: scale(0.5); }
+            100% { opacity: 0; transform: scale(2); }
+        }
+        
+        .hit-marker {
+            position: fixed;
+            color: #ff0000;
+            font-weight: bold;
+            font-size: 20px;
+            pointer-events: none;
+            z-index: 60;
+            animation: hitMarker 0.5s ease-out forwards;
+            text-shadow: 0 0 10px #ff0000;
+        }
+        
+        @keyframes hitMarker {
+            0% { opacity: 1; transform: scale(1); }
+            100% { opacity: 0; transform: scale(1.5) translateY(-30px); }
+        }
+        
+        .menu {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, rgba(10,10,10,0.95), rgba(26,26,46,0.95));
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+            backdrop-filter: blur(10px);
+        }
+        
+        .menu h1 {
+            font-size: 4rem;
+            font-weight: 900;
+            text-align: center;
+            margin-bottom: 20px;
+            background: linear-gradient(45deg, #00ff88, #0066ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 30px rgba(0,255,136,0.5);
+        }
+        
+        .menu p {
+            font-size: 1.2rem;
+            text-align: center;
+            margin-bottom: 40px;
+            opacity: 0.8;
+        }
+        
+        .btn {
+            background: linear-gradient(45deg, #00ff88, #0066ff);
+            border: none;
+            padding: 15px 30px;
+            font-family: 'Orbitron', monospace;
+            font-size: 18px;
+            font-weight: bold;
+            color: white;
+            cursor: pointer;
+            border-radius: 10px;
+            margin: 10px;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(0,255,136,0.3);
+        }
+        
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(0,255,136,0.5);
+        }
+        
+        .level-complete {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(135deg, rgba(0,255,136,0.1), rgba(0,102,255,0.1));
+            border: 2px solid #00ff88;
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            z-index: 150;
+            backdrop-filter: blur(15px);
+            box-shadow: 0 0 50px rgba(0,255,136,0.3);
+        }
+        
+        .weapon-info {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.8);
+            padding: 15px;
+            border-radius: 10px;
+            border: 2px solid #00ff88;
+            text-align: center;
+            backdrop-filter: blur(10px);
+        }
+        
+        .progress-bar {
+            width: 300px;
+            height: 20px;
+            background: rgba(0,0,0,0.5);
+            border: 2px solid #00ff88;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #00ff88, #0066ff);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+        
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div id="startMenu" class="menu">
+        <h1>ELITE TACTICAL SHOOTER</h1>
+        <p>15 Levels of Intense Combat Action</p>
+        <button class="btn" onclick="startGame()">START MISSION</button>
+        <button class="btn" onclick="showInstructions()">INSTRUCTIONS</button>
+    </div>
+
+    <div id="instructions" class="menu hidden">
+        <h1>MISSION BRIEFING</h1>
+        <p>• Click to shoot enemies<br>
+        • Red squares are standard enemies (1 hit)<br>
+        • Larger enemies are bosses (3 hits)<br>
+        • Don't let enemies reach the bottom<br>
+        • Each level gets progressively harder<br>
+        • Achieve high scores for elite status</p>
+        <button class="btn" onclick="hideInstructions()">READY FOR COMBAT</button>
+    </div>
+
+    <div id="gameContainer" class="game-container hidden">
+        <div class="hud">
+            <div class="hud-left">
+                <div class="stat">
+                    <div class="stat-label">LEVEL</div>
+                    <div class="stat-value" id="levelDisplay">1</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-label">SCORE</div>
+                    <div class="stat-value" id="scoreDisplay">0</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-label">ENEMIES</div>
+                    <div class="stat-value" id="enemiesDisplay">0</div>
+                </div>
+            </div>
+            <div class="hud-right">
+                <div class="stat">
+                    <div class="stat-label">HEALTH</div>
+                    <div class="health-bar">
+                        <div class="health-fill" id="healthFill"></div>
+                    </div>
+                </div>
+                <div class="stat">
+                    <div class="stat-label">ACCURACY</div>
+                    <div class="stat-value" id="accuracyDisplay">100%</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="crosshair" id="crosshair"></div>
+        
+        <div class="weapon-info">
+            <div>WEAPON: M4A1</div>
+            <div>AMMO: UNLIMITED</div>
+            <div>STATUS: READY</div>
+        </div>
+    </div>
+
+    <div id="levelComplete" class="level-complete hidden">
+        <h2>LEVEL COMPLETE!</h2>
+        <p>Excellent work, soldier!</p>
+        <div class="progress-bar">
+            <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <button class="btn" onclick="nextLevel()">NEXT MISSION</button>
+    </div>
+
+    <div id="gameOver" class="menu hidden">
+        <h1>MISSION FAILED</h1>
+        <p id="finalScore">Final Score: 0</p>
+        <p>Better luck next time, soldier.</p>
+        <button class="btn" onclick="restartGame()">RETRY MISSION</button>
+        <button class="btn" onclick="backToMenu()">MAIN MENU</button>
+    </div>
+
+    <div id="gameWin" class="menu hidden">
+        <h1>MISSION ACCOMPLISHED!</h1>
+        <p id="winScore">Final Score: 0</p>
+        <p>Outstanding performance! All 15 levels completed!</p>
+        <button class="btn" onclick="restartGame()">PLAY AGAIN</button>
+        <button class="btn" onclick="backToMenu()">MAIN MENU</button>
+    </div>
+
+    <script>
+        class TacticalShooter {
+            constructor() {
+                this.level = 1;
+                this.score = 0;
+                this.health = 100;
+                this.enemies = [];
+                this.maxEnemies = 3;
+                this.enemySpeed = 1;
+                this.spawnRate = 2000;
+                this.gameRunning = false;
+                this.shotsFired = 0;
+                this.shotsHit = 0;
+                this.enemiesKilled = 0;
+                this.requiredKills = 10;
+                this.gameContainer = document.getElementById('gameContainer');
+                this.crosshair = document.getElementById('crosshair');
+                
+                this.initEventListeners();
+                this.updateDisplay();
+            }
+
+            initEventListeners() {
+                document.addEventListener('mousemove', (e) => {
+                    this.crosshair.style.left = e.clientX + 'px';
+                    this.crosshair.style.top = e.clientY + 'px';
+                });
+
+                this.gameContainer.addEventListener('click', (e) => {
+                    if (this.gameRunning) {
+                        this.shoot(e);
+                    }
+                });
+
+                document.addEventListener('keydown', (e) => {
+                    if (e.code === 'Space' && this.gameRunning) {
+                        e.preventDefault();
+                    }
+                });
+            }
+
+            shoot(e) {
+                this.shotsFired++;
+                this.createMuzzleFlash(e.clientX, e.clientY);
+                
+                const target = document.elementFromPoint(e.clientX, e.clientY);
+                if (target && target.classList.contains('enemy')) {
+                    this.hitEnemy(target, e.clientX, e.clientY);
+                    this.shotsHit++;
+                }
+                
+                this.updateAccuracy();
+            }
+
+            createMuzzleFlash(x, y) {
+                const flash = document.createElement('div');
+                flash.className = 'muzzle-flash';
+                flash.style.left = x + 'px';
+                flash.style.top = y + 'px';
+                document.body.appendChild(flash);
+                
+                setTimeout(() => {
+                    document.body.removeChild(flash);
+                }, 100);
+            }
+
+            hitEnemy(enemy, x, y) {
+                const hitMarker = document.createElement('div');
+                hitMarker.className = 'hit-marker';
+                hitMarker.textContent = enemy.classList.contains('boss') ? '-50' : '-25';
+                hitMarker.style.left = x + 'px';
+                hitMarker.style.top = y + 'px';
+                document.body.appendChild(hitMarker);
+                
+                setTimeout(() => {
+                    document.body.removeChild(hitMarker);
+                }, 500);
+
+                const currentHits = parseInt(enemy.dataset.hits) || 1;
+                const requiredHits = enemy.classList.contains('boss') ? 3 : 1;
+                
+                if (currentHits >= requiredHits) {
+                    this.destroyEnemy(enemy);
+                } else {
+                    enemy.dataset.hits = currentHits + 1;
+                    enemy.style.opacity = '0.7';
+                    setTimeout(() => {
+                        if (enemy.parentNode) enemy.style.opacity = '1';
+                    }, 100);
+                }
+            }
+
+            destroyEnemy(enemy) {
+                const index = this.enemies.indexOf(enemy);
+                if (index > -1) {
+                    this.enemies.splice(index, 1);
+                }
+                
+                this.score += enemy.classList.contains('boss') ? 100 : 50;
+                this.enemiesKilled++;
+                
+                enemy.style.animation = 'flash 0.2s ease-out';
+                setTimeout(() => {
+                    if (enemy.parentNode) {
+                        this.gameContainer.removeChild(enemy);
+                    }
+                }, 200);
+                
+                this.updateDisplay();
+                this.checkLevelComplete();
+            }
+
+            createEnemy() {
+                if (this.enemies.length >= this.maxEnemies) return;
+
+                const enemy = document.createElement('div');
+                const isBoss = Math.random() < 0.2 && this.level > 2;
+                
+                enemy.className = isBoss ? 'enemy boss' : 'enemy';
+                enemy.textContent = isBoss ? '💀' : '👤';
+                enemy.dataset.hits = '1';
+                
+                enemy.style.left = Math.random() * (window.innerWidth - 100) + 'px';
+                enemy.style.top = '-100px';
+                
+                this.gameContainer.appendChild(enemy);
+                this.enemies.push(enemy);
+                
+                this.moveEnemy(enemy);
+            }
+
+            moveEnemy(enemy) {
+                const moveInterval = setInterval(() => {
+                    if (!this.gameRunning || !enemy.parentNode) {
+                        clearInterval(moveInterval);
+                        return;
+                    }
+                    
+                    const currentTop = parseFloat(enemy.style.top);
+                    const newTop = currentTop + this.enemySpeed;
+                    
+                    if (newTop > window.innerHeight) {
+                        clearInterval(moveInterval);
+                        this.enemyReachedBottom(enemy);
+                    } else {
+                        enemy.style.top = newTop + 'px';
+                    }
+                }, 16);
+            }
+
+            enemyReachedBottom(enemy) {
+                const index = this.enemies.indexOf(enemy);
+                if (index > -1) {
+                    this.enemies.splice(index, 1);
+                }
+                
+                if (enemy.parentNode) {
+                    this.gameContainer.removeChild(enemy);
+                }
+                
+                this.health -= enemy.classList.contains('boss') ? 30 : 15;
+                this.updateDisplay();
+                
+                if (this.health <= 0) {
+                    this.gameOver();
+                }
+            }
+
+            spawnEnemies() {
+                if (!this.gameRunning) return;
+                
+                this.createEnemy();
+                
+                const nextSpawn = Math.max(500, this.spawnRate - (this.level * 100));
+                setTimeout(() => this.spawnEnemies(), nextSpawn);
+            }
+
+            checkLevelComplete() {
+                if (this.enemiesKilled >= this.requiredKills) {
+                    this.levelComplete();
+                }
+            }
+
+            levelComplete() {
+                this.gameRunning = false;
+                
+                const progressFill = document.getElementById('progressFill');
+                progressFill.style.width = (this.level / 15 * 100) + '%';
+                
+                document.getElementById('levelComplete').classList.remove('hidden');
+                
+                setTimeout(() => {
+                    document.getElementById('levelComplete').classList.add('hidden');
+                    if (this.level >= 15) {
+                        this.gameWin();
+                    }
+                }, 3000);
+            }
+
+            nextLevel() {
+                this.level++;
+                this.enemiesKilled = 0;
+                this.requiredKills = Math.min(20, 8 + this.level * 2);
+                this.maxEnemies = Math.min(8, 2 + Math.floor(this.level / 2));
+                this.enemySpeed = Math.min(4, 0.5 + this.level * 0.2);
+                this.spawnRate = Math.max(300, 2000 - this.level * 80);
+                
+                this.clearEnemies();
+                this.updateDisplay();
+                document.getElementById('levelComplete').classList.add('hidden');
+                
+                this.gameRunning = true;
+                this.spawnEnemies();
+            }
+
+            clearEnemies() {
+                this.enemies.forEach(enemy => {
+                    if (enemy.parentNode) {
+                        this.gameContainer.removeChild(enemy);
+                    }
+                });
+                this.enemies = [];
+            }
+
+            gameOver() {
+                this.gameRunning = false;
+                this.clearEnemies();
+                document.getElementById('finalScore').textContent = `Final Score: ${this.score}`;
+                document.getElementById('gameOver').classList.remove('hidden');
+            }
+
+            gameWin() {
+                this.gameRunning = false;
+                this.clearEnemies();
+                document.getElementById('winScore').textContent = `Final Score: ${this.score}`;
+                document.getElementById('gameWin').classList.remove('hidden');
+            }
+
+            updateDisplay() {
+                document.getElementById('levelDisplay').textContent = this.level;
+                document.getElementById('scoreDisplay').textContent = this.score;
+                document.getElementById('enemiesDisplay').textContent = `${this.enemiesKilled}/${this.requiredKills}`;
+                document.getElementById('healthFill').style.width = this.health + '%';
+            }
+
+            updateAccuracy() {
+                const accuracy = this.shotsFired === 0 ? 100 : Math.round((this.shotsHit / this.shotsFired) * 100);
+                document.getElementById('accuracyDisplay').textContent = accuracy + '%';
+            }
+
+            startGame() {
+                this.level = 1;
+                this.score = 0;
+                this.health = 100;
+                this.shotsFired = 0;
+                this.shotsHit = 0;
+                this.enemiesKilled = 0;
+                this.requiredKills = 10;
+                this.maxEnemies = 3;
+                this.enemySpeed = 1;
+                this.spawnRate = 2000;
+                
+                this.clearEnemies();
+                this.updateDisplay();
+                this.updateAccuracy();
+                
+                document.getElementById('startMenu').classList.add('hidden');
+                document.getElementById('gameContainer').classList.remove('hidden');
+                
+                this.gameRunning = true;
+                this.spawnEnemies();
+            }
+        }
+
+        const game = new TacticalShooter();
+
+        function startGame() {
+            game.startGame();
+        }
+
+        function showInstructions() {
+            document.getElementById('startMenu').classList.add('hidden');
+            document.getElementById('instructions').classList.remove('hidden');
+        }
+
+        function hideInstructions() {
+            document.getElementById('instructions').classList.add('hidden');
+            document.getElementById('startMenu').classList.remove('hidden');
+        }
+
+        function nextLevel() {
+            game.nextLevel();
+        }
+
+        function restartGame() {
+            document.getElementById('gameOver').classList.add('hidden');
+            document.getElementById('gameWin').classList.add('hidden');
+            game.startGame();
+        }
+
+        function backToMenu() {
+            document.getElementById('gameOver').classList.add('hidden');
+            document.getElementById('gameWin').classList.add('hidden');
+            document.getElementById('gameContainer').classList.add('hidden');
+            document.getElementById('startMenu').classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
